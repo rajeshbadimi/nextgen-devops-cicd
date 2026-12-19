@@ -62,12 +62,13 @@ jobs:
       - name: Set up OpenTofu
         uses: opentofu/setup-opentofu@v1
 
-      - name: Check IaC formatting and validate schema
-        working-directory: infra/terraform
+      - name: Check IaC formatting and validate all stacks (local, AWS EKS, GCP GKE)
         run: |
-          tofu fmt -check -recursive
-          tofu init -backend=false
-          tofu validate
+          tofu fmt -check -recursive infra/terraform
+          for dir in infra/terraform infra/terraform/cloud/aws-eks infra/terraform/cloud/gcp-gke; do
+            echo "==> Validating ${dir}"
+            (cd "${dir}" && tofu init -backend=false && tofu validate)
+          done
 
       - name: Validate Docker Compose & Monitoring configs
         run: |

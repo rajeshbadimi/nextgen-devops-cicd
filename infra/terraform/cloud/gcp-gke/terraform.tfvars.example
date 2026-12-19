@@ -1,0 +1,10 @@
+project_id      = "my-gcp-project-id"
+region          = "us-central1"
+cluster_name    = "nextgen-devops-gke"
+environment     = "dev"
+release_channel = "REGULAR"
+machine_type    = "e2-standard-2"
+spot_nodes      = true
+min_node_count  = 1
+max_node_count  = 3
+app_image_tag   = "latest"
