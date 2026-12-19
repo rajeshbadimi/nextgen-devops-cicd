@@ -1,0 +1,22 @@
+replicaCount: 1
+
+image:
+  repository: nextgen-devops-cicd
+  pullPolicy: Never
+  tag: "local"
+
+env:
+  APP_ENV: "dev-kind"
+  LOG_LEVEL: "DEBUG"
+
+service:
+  type: NodePort
+  port: 80
+  targetPort: 8000
+  nodePort: 30080
+
+autoscaling:
+  enabled: false
+
+networkPolicy:
+  enabled: false

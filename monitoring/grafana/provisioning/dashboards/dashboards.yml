@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: "DevOps Dashboards"
+    orgId: 1
+    folder: "Next-Gen DevOps"
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards

@@ -1,0 +1,38 @@
+groups:
+  - name: devops-app-slo-alerts
+    rules:
+      - alert: DevOpsAppDown
+        expr: up{job="devops-app"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "devops-app target is down"
+          description: "Prometheus has failed to scrape devops-app for more than 30 seconds."
+
+      - alert: HighHttpErrorRate
+        expr: |
+          (
+            sum(rate(http_requests_total{status=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(http_requests_total[5m])), 1e-6)
+          ) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High 5xx error rate (>5%)"
+          description: "5xx error rate exceeded 5% over the last 5 minutes."
+
+      - alert: HighP95Latency
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum(rate(http_request_duration_seconds_bucket[5m])) by (le)
+          ) > 0.5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High p95 HTTP latency (>500ms)"
+          description: "95th percentile latency has exceeded 0.5s for 2 minutes."

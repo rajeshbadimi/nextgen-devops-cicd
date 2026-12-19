@@ -1,0 +1,84 @@
+stages:
+  - lint
+  - test
+  - validate
+  - build
+  - security
+  - deploy
+
+variables:
+  IMAGE_TAG: "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+
+cache:
+  paths:
+    - .cache/pip
+
+ruff-lint:
+  stage: lint
+  image: python:3.12-slim
+  script:
+    - pip install -r requirements-dev.txt
+    - ruff check app tests
+    - ruff format --check app tests
+
+pytest-unit:
+  stage: test
+  image: python:3.12-slim
+  script:
+    - pip install -r requirements-dev.txt
+    - pytest --cov-fail-under=75
+
+helm-and-iac-validate:
+  stage: validate
+  image: alpine/helm:3.17.2
+  script:
+    - helm lint charts/devops-app
+    - helm template devops-app charts/devops-app -f charts/devops-app/values-prod.yaml > /dev/null
+
+container-build:
+  stage: build
+  image: docker:27.5
+  services:
+    - docker:27.5-dind
+  script:
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+    - docker build --build-arg GIT_SHA="$CI_COMMIT_SHORT_SHA" -t "$IMAGE_TAG" .
+    - docker push "$IMAGE_TAG"
+  only:
+    - main
+    - merge_requests
+
+trivy-security-scan:
+  stage: security
+  image:
+    name: aquasec/trivy:0.59.1
+    entrypoint: [""]
+  needs: ["container-build"]
+  script:
+    - trivy image --severity HIGH,CRITICAL --ignore-unfixed "$IMAGE_TAG"
+    - trivy image --format cyclonedx --output sbom.cdx.json "$IMAGE_TAG"
+  artifacts:
+    paths:
+      - sbom.cdx.json
+    expire_in: 14 days
+  only:
+    - main
+    - merge_requests
+
+deploy-staging:
+  stage: deploy
+  image: alpine/helm:3.17.2
+  needs: ["trivy-security-scan"]
+  environment:
+    name: staging
+  script:
+    - |
+      helm upgrade --install devops-app ./charts/devops-app \
+        --namespace devops-app --create-namespace \
+        --set image.repository="$CI_REGISTRY_IMAGE" \
+        --set image.tag="$CI_COMMIT_SHORT_SHA" \
+        --atomic --wait
+  when: manual
+  only:
+    - main
