@@ -138,7 +138,7 @@ def readiness() -> dict[str, str]:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Service not ready",
         )
-    return {"state": "ok"}
+    return {"status": "ready"}
 
 
 @app.get("/metrics")
